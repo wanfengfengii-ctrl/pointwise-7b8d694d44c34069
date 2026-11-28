@@ -6,12 +6,13 @@ from urllib.parse import urlencode
 from catalog.frames import FrameRef
 from issue.load_confirm import LoadConfirmation
 from issue.room_orders import room_order_from_payload
-from room.loading import init_room_loads, load_room_order
+from room.loading import get_room_load, init_room_loads, load_room_order
 from room.play_log import freeze_room_log, init_room_logs, manifest_to_payload
 from room.playback import submit_play
-from room.receipts import get_receipt, init_receipts
+from room.receipts import get_receipt, init_receipts, list_played_refs
+from room.replacements import RoomReplacement, init_room_replacements, save_room_replacement
 from protocol import (LOOPBACK, ROOMS, JsonHandler, Problem, atomic, database, decode, exchange,
-                      record, room_name, text)
+                      record, record_optional, room_name, text)
 
 
 class RoomHandler(JsonHandler):
@@ -48,15 +49,35 @@ class RoomHandler(JsonHandler):
             confirmed = False
         return {**confirmation, 'office_confirmed': confirmed}
 
+    def _require_local_order(self, db, order_id):
+        load = get_room_load(db, text(order_id))
+        if load is None:
+            raise Problem(404, 'not_loaded')
+        if load.order.room != self.server.room:
+            raise Problem(409, 'wrong_room')
+        return load
+
+    def _play_status(self, db, data):
+        record(data, 'order_id')
+        order_id = text(data['order_id'])
+        self._require_local_order(db, order_id)
+        return {'order_id': order_id, 'played': [ref.to_payload() for ref in list_played_refs(db, order_id)]}
+
+    def _replacement(self, db, data):
+        replacement = RoomReplacement.from_payload(data)
+        self._require_local_order(db, replacement.order_id)
+        return save_room_replacement(db, replacement).to_payload()
+
     def dispatch(self, method, path, data):
         with database(self.server.database_path) as db:
             match method, path:
                 case 'POST', '/load':
                     return self._load(db, data)
                 case 'POST', '/play':
-                    record(data, 'order_id', 'request_id', 'frame')
+                    record_optional(data, ('order_id', 'request_id', 'frame'), ('change_id',))
+                    change_id = text(data['change_id']) if 'change_id' in data else None
                     receipt = submit_play(db, text(data['order_id']), text(data['request_id']),
-                                          FrameRef.from_payload(data['frame']))
+                                          FrameRef.from_payload(data['frame']), change_id)
                     return receipt.to_payload()
                 case 'GET', '/receipt':
                     record(data, 'order_id', 'request_id')
@@ -65,6 +86,10 @@ class RoomHandler(JsonHandler):
                     record(data, 'order_id', 'request_id')
                     manifest = freeze_room_log(db, text(data['order_id']), text(data['request_id']))
                     return manifest_to_payload(manifest)
+                case 'POST', '/internal/play-status':
+                    return self._play_status(db, data)
+                case 'POST', '/internal/replacements':
+                    return self._replacement(db, data)
         raise Problem(404, 'unknown_route')
 
 
@@ -74,6 +99,7 @@ def serve_room(db_path, room, office_port, port=0):
         init_room_loads(db, room)
         init_receipts(db)
         init_room_logs(db)
+        init_room_replacements(db)
     server = ThreadingHTTPServer((LOOPBACK, port), RoomHandler)
     server.database_path = db_path
     server.room = room

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from issue.history import get_issued_room_order
-from protocol import Problem, atomic, numbered_id, record, room_name, text
+from protocol import Problem, atomic, record, room_name, text
 
 
 @dataclass(frozen=True)
@@ -37,6 +37,7 @@ def record_load_confirmation(db, confirmation):
 
 def list_load_confirmations(db, release_id):
     rows = db.execute('''SELECT o.room, o.order_id FROM load_confirmations AS c
-        JOIN room_orders AS o ON c.order_id = o.order_id WHERE o.release = ? ORDER BY o.room''',
-                      (numbered_id(release_id, 'r'),))
+        JOIN room_orders AS o ON c.order_id = o.order_id
+        WHERE o.order_id LIKE ? ORDER BY o.room''',
+                      (f'{release_id}-%',))
     return {room: LoadConfirmation(release_id, room, order_id) for room, order_id in rows}

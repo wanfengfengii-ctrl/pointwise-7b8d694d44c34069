@@ -5,5 +5,5 @@
   "start": ["python3", "-B", "shared_rehearsal.py", "serve", "--host", "${POINTWISE_HOST}", "--port", "${POINTWISE_PORT}"],
   "readiness_path": "/ready",
   "verify": ["python3", "-B", "check_project.py"],
-  "demo": ["python3", "-B", "-m", "tests.test_workday", "TestWorkday.test_workday"]
+  "demo": ["python3", "-B", "shared_rehearsal.py", "demo"]
 }

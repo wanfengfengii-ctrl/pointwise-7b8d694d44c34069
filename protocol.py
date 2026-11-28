@@ -24,6 +24,13 @@ def record(value, *fields):
     return value
 
 
+def record_optional(value, required, optional=()):
+    allowed = (*required, *optional)
+    if not isinstance(value, dict) or not set(required).issubset(value) or not set(value).issubset(allowed):
+        raise Problem(400, 'invalid_fields', fields=list(required))
+    return value
+
+
 def array(value):
     if not isinstance(value, list):
         raise Problem(400, 'expected_array')

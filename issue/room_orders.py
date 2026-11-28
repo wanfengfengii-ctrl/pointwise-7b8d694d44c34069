@@ -15,10 +15,11 @@ class RoomOrder:
 def init_room_orders(db):
     db.execute('''CREATE TABLE IF NOT EXISTS room_orders (
         order_id TEXT PRIMARY KEY NOT NULL,
-        release INTEGER NOT NULL REFERENCES releases(id),
+        release INTEGER NOT NULL,
+        release_kind TEXT NOT NULL DEFAULT 'r' CHECK (release_kind IN ('r', 's')),
         room TEXT NOT NULL,
         program TEXT NOT NULL,
-        UNIQUE (release, room)
+        UNIQUE (release, release_kind, room)
     )''')
 
 
@@ -27,18 +28,28 @@ def make_room_orders(release_id, preview):
                  for room in preview.rooms)
 
 
+def _release_number(release_id):
+    for prefix in ('r', 's'):
+        number = numbered_id(release_id, prefix)
+        if number is not None:
+            return number, prefix
+    raise ValueError(f'unknown release id: {release_id}')
+
+
 def insert_room_orders(db, orders):
-    db.executemany('INSERT INTO room_orders VALUES (?, ?, ?, ?)',
-                   ((order.order_id, numbered_id(order.release_id, 'r'), order.room,
+    db.executemany('INSERT INTO room_orders VALUES (?, ?, ?, ?, ?)',
+                   ((order.order_id, *_release_number(order.release_id), order.room,
                      encode(room_order_to_payload(order)['program'])) for order in orders))
 
 
 def read_room_order(db, order_id):
-    row = db.execute('SELECT release, room, program FROM room_orders WHERE order_id = ?', (order_id,)).fetchone()
+    row = db.execute('SELECT release, release_kind, room, program FROM room_orders WHERE order_id = ?',
+                     (order_id,)).fetchone()
     if row is None:
         return None
-    release, room, program = row
-    return RoomOrder(order_id, f'r{release}', room, tuple(SourceFrame.from_payload(frame) for frame in decode(program)))
+    release, kind, room, program = row
+    return RoomOrder(order_id, f'{kind}{release}', room,
+                     tuple(SourceFrame.from_payload(frame) for frame in decode(program)))
 
 
 def room_order_to_payload(order):
