@@ -1,0 +1,19 @@
+{
+  "audio": {"version": "ferry-1", "tracks": {"dock": [7, -3, 0], "bridge": [7]}},
+  "drafts": {
+    "A": {"draft_id": "opening", "room": "A", "segments": [
+      {"version": "ferry-1", "track": "bridge", "start": 0, "end": 1},
+      {"version": "ferry-1", "track": "dock", "start": 0, "end": 2}
+    ]},
+    "B": {"draft_id": "opening", "room": "B", "segments": [
+      {"version": "ferry-1", "track": "dock", "start": 0, "end": 1}
+    ]}
+  },
+  "capacities": {"A": 3, "B": 1},
+  "frames": {
+    "x": {"version": "ferry-1", "track": "dock", "position": 0},
+    "y": {"version": "ferry-1", "track": "dock", "position": 1},
+    "z": {"version": "ferry-1", "track": "dock", "position": 2},
+    "w": {"version": "ferry-1", "track": "bridge", "position": 0}
+  }
+}
